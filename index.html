@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CandyTheRippers ♡ | Red Team</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600;700&family=Fredoka:wght@400;600&family=Quicksand:wght@500;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><text y="18" font-size="18">💖</text></svg>'), auto;
+        }
+
+        body {
+            background-color: #1a0b1c;
+            color: #ffe4e1;
+            font-family: 'Quicksand', sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 35px 20px;
+            overflow-x: hidden;
+            user-select: none;
+            background-image: 
+                radial-gradient(circle at center, rgba(61, 28, 64, 0.85) 0%, rgba(26, 11, 28, 0.98) 100%),
+                repeating-linear-gradient(
+                    45deg,
+                    #ff69b4 0px,
+                    #ff69b4 15px,
+                    #ffffff 15px,
+                    #ffffff 30px
+                );
+        }
+
+        /* Sayfa açılış sahne animasyonları */
+        @keyframes deckEntrance {
+            0% {
+                opacity: 0;
+                transform: translateY(35px) scale(0.88);
+            }
+            65% {
+                opacity: 1;
+                transform: translateY(-6px) scale(1.02);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @keyframes popIn {
+            0% {
+                opacity: 0;
+                transform: translateY(14px) scale(0.88);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @keyframes switcherSlide {
+            0% {
+                opacity: 0;
+                transform: translate(35px, -50%);
+            }
+            100% {
+                opacity: 1;
+                transform: translate(0, -50%);
+            }
+        }
+
+        @keyframes wiggle {
+            0%, 100% { transform: translateX(-50%) rotate(-5deg); }
+            50% { transform: translateX(-50%) rotate(5deg); }
+        }
+
+        /* Yan taraftaki dil değiştirme menüsü */
+        .lang-switcher {
+            position: fixed;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 40;
+            background: rgba(33, 12, 36, 0.92);
+            padding: 10px;
+            border-radius: 20px;
+            border: 2px solid #ff69b4;
+            box-shadow: 0 0 15px rgba(255, 105, 180, 0.5);
+            opacity: 0;
+            animation: switcherSlide 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.45s forwards;
+        }
+
+        .lang-btn {
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffb6c1;
+            border: 2px solid transparent;
+            padding: 8px 12px;
+            border-radius: 14px;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.25s ease;
+        }
+
+        .lang-btn:hover {
+            color: #ffffff;
+            border-color: #ffb6c1;
+            transform: scale(1.05);
+        }
+
+        .lang-btn.active {
+            background: linear-gradient(135deg, #ff69b4, #ff1493);
+            color: #ffffff;
+            border-color: #ffffff;
+            box-shadow: 0 0 12px #ff1493;
+        }
+
+        /* Arka arkaya kaydırmalı kart destesi */
+        .deck-stage {
+            position: relative;
+            width: 100%;
+            max-width: 440px;
+            min-height: 500px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            opacity: 0;
+            animation: deckEntrance 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.08s forwards;
+            touch-action: pan-y;
+        }
+
+        .stack-card {
+            position: absolute;
+            width: 100%;
+            text-align: center;
+            padding: 45px 36px 35px;
+            border-radius: 30px;
+            backdrop-filter: blur(6px);
+            transition:
+                transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 0.45s ease,
+                box-shadow 0.45s ease,
+                filter 0.45s ease;
+            will-change: transform;
+        }
+
+        /* Öndeki aktif kart */
+        .stack-card.is-front {
+            z-index: 5;
+            opacity: 1;
+            transform: translate(0px, 0px) scale(1) rotate(0deg);
+            filter: brightness(1);
+        }
+
+        /* Arkada bekleyen kart */
+        .stack-card.is-back {
+            z-index: 2;
+            opacity: 0.82;
+            transform: translate(22px, 18px) scale(0.93) rotate(4deg);
+            filter: brightness(0.75);
+        }
+
+        .stack-card.is-back:hover {
+            transform: translate(28px, 14px) scale(0.95) rotate(5deg);
+            opacity: 0.94;
+        }
+
+        /* Sürüklerken geçişi anlık yap */
+        .stack-card.is-dragging {
+            transition: none !important;
+        }
+
+        /* 1. KART: Astolfo Temalı Ana Kart */
+        .astolfo-card {
+            border: 4px dashed #ffffff;
+            outline: 4px solid #ff69b4;
+            background: rgba(33, 12, 36, 0.95);
+            box-shadow: 0 0 30px #ff69b4, inset 0 0 25px rgba(255, 105, 180, 0.5);
+        }
+
+        /* 2. KART: Red Team & Femboy Siber Güvenlik Kartı */
+        .cyber-card {
+            border: 3px solid #ff1493;
+            outline: 3px dashed #ff69b4;
+            background: linear-gradient(160deg, rgba(24, 8, 28, 0.97) 0%, rgba(45, 10, 38, 0.96) 100%);
+            box-shadow: 0 0 32px rgba(255, 20, 147, 0.65), inset 0 0 25px rgba(255, 20, 147, 0.35);
+        }
+
+        .ribbon {
+            position: absolute;
+            top: -22px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 2.8rem;
+            filter: drop-shadow(0 0 8px #ff69b4);
+            pointer-events: none;
+            animation: wiggle 2.5s infinite ease-in-out;
+        }
+
+        .terminal-top {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.78rem;
+            color: #ff85c1;
+            background: rgba(255, 20, 147, 0.14);
+            border: 1px solid rgba(255, 105, 180, 0.4);
+            border-radius: 12px;
+            padding: 5px 12px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .terminal-dots {
+            display: flex;
+            gap: 5px;
+        }
+
+        .terminal-dots span {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .avatar-wrapper {
+            position: relative;
+            display: inline-block;
+            margin-bottom: 15px;
+        }
+
+        .profile-pic {
+            width: 165px;
+            height: 165px;
+            border-radius: 50%;
+            border: 5px solid #ffffff;
+            outline: 3px solid #ff1493;
+            box-shadow: 0 0 25px #ff69b4;
+            object-fit: cover;
+            pointer-events: none;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .cyber-pic {
+            border-color: #ff1493;
+            outline-color: #ffffff;
+            box-shadow: 0 0 28px #ff1493, 0 0 12px #ffffff;
+        }
+
+        .redteam-badge {
+            position: absolute;
+            bottom: 4px;
+            right: -12px;
+            background: linear-gradient(135deg, #ff0055, #ff1493);
+            color: #ffffff;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 4px 11px;
+            border-radius: 20px;
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 14px #ff0055;
+            letter-spacing: 0.5px;
+        }
+
+        h1, h2 {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 2.1rem;
+            color: #ffffff;
+            text-shadow: 0 0 10px #ff69b4, 0 0 20px #ff1493, 2px 2px 0px #ff1493;
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+        }
+
+        .cyber-title {
+            font-family: 'Fira Code', monospace;
+            font-size: 1.75rem;
+            text-shadow: 0 0 12px #ff0055, 0 0 22px #ff1493;
+        }
+
+        .subtitle {
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: #ffb6c1;
+        }
+
+        .cyber-subtitle {
+            font-family: 'Fira Code', monospace;
+            font-size: 1rem;
+            color: #ff85c1;
+        }
+
+        .quote {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #f8bbd0;
+            background: rgba(255, 105, 180, 0.15);
+            padding: 9px 15px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 182, 193, 0.3);
+            margin-bottom: 20px;
+        }
+
+        .cyber-quote {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88rem;
+            background: rgba(255, 0, 85, 0.14);
+            border: 1px dashed #ff69b4;
+            color: #ffd1e6;
+        }
+
+        .tags-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 7px;
+            margin-bottom: 18px;
+        }
+
+        .cyber-tag {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.74rem;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 12px;
+            background: rgba(255, 20, 147, 0.22);
+            border: 1px solid #ff69b4;
+            color: #ffffff;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 14px;
+            justify-content: center;
+        }
+
+        a {
+            text-decoration: none;
+            color: #1a0b1c;
+            background: linear-gradient(to bottom, #ffffff, #ffb6c1);
+            padding: 11px 22px;
+            border-radius: 30px;
+            font-weight: 700;
+            border: 2px solid #ff69b4;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(255, 105, 180, 0.5);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.95rem;
+        }
+
+        a:hover {
+            background: linear-gradient(to bottom, #ff69b4, #ff1493);
+            color: white;
+            border-color: #ffffff;
+            box-shadow: 0 0 25px #ff1493;
+            transform: translateY(-3px) scale(1.05);
+        }
+
+        .cyber-btn {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.88rem;
+            background: linear-gradient(135deg, #ff1493, #ff0055);
+            color: #ffffff;
+            border-color: #ffb6c1;
+        }
+
+        .cyber-btn:hover {
+            background: linear-gradient(135deg, #ffffff, #ffb6c1);
+            color: #1a0b1c;
+            border-color: #ff0055;
+        }
+
+        .info-box {
+            margin-top: 18px;
+            padding: 12px;
+            border-radius: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px dashed #ffb6c1;
+            font-size: 0.92rem;
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .cyber-info-box {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.82rem;
+            background: rgba(15, 4, 18, 0.75);
+            border: 1px solid #ff1493;
+            color: #ffb6c1;
+            text-align: left;
+            line-height: 1.5;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Alttaki kaydırma / geçiş kontrol çubuğu */
+        .deck-controls {
+            margin-top: 28px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            z-index: 20;
+            background: rgba(33, 12, 36, 0.88);
+            padding: 8px 16px;
+            border-radius: 25px;
+            border: 2px solid #ff69b4;
+            box-shadow: 0 0 18px rgba(255, 105, 180, 0.45);
+            opacity: 0;
+            animation: popIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.5s forwards;
+        }
+
+        .nav-arrow {
+            background: linear-gradient(135deg, #ff69b4, #ff1493);
+            color: #ffffff;
+            border: 2px solid #ffffff;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            font-weight: 700;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .nav-arrow:hover {
+            transform: scale(1.12);
+            box-shadow: 0 0 14px #ff1493;
+        }
+
+        .deck-dots {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .deck-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: rgba(255, 182, 193, 0.35);
+            border: 1px solid #ff69b4;
+            transition: all 0.3s ease;
+        }
+
+        .deck-dot.active {
+            width: 24px;
+            border-radius: 10px;
+            background: #ff69b4;
+            box-shadow: 0 0 10px #ff1493;
+        }
+
+        .swipe-hint {
+            font-size: 0.8rem;
+            color: #ffb6c1;
+            font-weight: 600;
+            margin-left: 4px;
+        }
+
+        .floating-item {
+            position: fixed;
+            font-size: 1.5rem;
+            user-select: none;
+            pointer-events: none;
+            animation: floatUp 6s infinite ease-in-out;
+            opacity: 0.8;
+            z-index: 1;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(0) rotate(0deg) scale(1); opacity: 0.6; }
+            50% { transform: translateY(-35px) rotate(15deg) scale(1.2); opacity: 1; }
+            100% { transform: translateY(0) rotate(0deg) scale(1); opacity: 0.6; }
+        }
+
+        /* Tıklayınca fırlayan kalp / yıldız parçacıkları */
+        .burst-particle {
+            position: fixed;
+            pointer-events: none;
+            user-select: none;
+            z-index: 9999;
+            font-size: 1.3rem;
+            animation: burstPop 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes burstPop {
+            0% {
+                transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.25) rotate(var(--rot));
+                opacity: 0;
+            }
+        }
+
+        @media (max-width: 680px) {
+            .lang-switcher {
+                top: 14px;
+                right: 14px;
+                transform: none;
+                flex-direction: row;
+                padding: 6px 8px;
+                animation: popIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.45s forwards;
+            }
+            body {
+                padding-top: 72px;
+            }
+            .stack-card.is-back {
+                transform: translate(12px, 14px) scale(0.94) rotate(3deg);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="floating-item" style="top: 10%; left: 8%; animation-delay: 0s;">🎀</div>
+    <div class="floating-item" style="top: 18%; right: 10%; animation-delay: 1.2s;">💖</div>
+    <div class="floating-item" style="bottom: 14%; left: 7%; animation-delay: 2.5s;">✨</div>
+    <div class="floating-item" style="bottom: 18%; right: 9%; animation-delay: 0.8s;">🌸</div>
+    <div class="floating-item" style="top: 52%; left: 4%; animation-delay: 1.8s;">💕</div>
+    <div class="floating-item" style="top: 48%; right: 5%; animation-delay: 3s;">⭐</div>
+
+    <!-- Yan taraftaki Türkçe / İngilizce dil butonları -->
+    <div class="lang-switcher" aria-label="Language switcher">
+        <button id="btn-tr" class="lang-btn active" onclick="setLang('tr')">🇹🇷 TR</button>
+        <button id="btn-en" class="lang-btn" onclick="setLang('en')">🇬🇧 EN</button>
+    </div>
+
+    <!-- Arka arkaya duran kaydırmalı kart destesi -->
+    <div id="deck-stage" class="deck-stage">
+        <!-- 1. KART: Astolfo Temalı Kart -->
+        <div id="card-0" class="stack-card astolfo-card is-front">
+            <div class="ribbon">🎀</div>
+
+            <div class="avatar-wrapper">
+                <img src="https://i.pinimg.com/736x/a9/21/e3/a921e3160a926a3994741ebf69b526e0.jpg" alt="Astolfo Profil Fotoğrafı" class="profile-pic">
+            </div>
+            
+            <h1>CandyTheRippers</h1>
+            <p id="subtitle" class="subtitle">Hoş geldin prensim! (≧◡≦) ♡</p>
+            <div id="quote" class="quote">hoşgeldin bugün napioz</div>
+
+            <div class="buttons">
+                <a id="btn-about" href="#" onclick="showInfo('about'); return false;">🎀 Hakkımda</a>
+                <a id="btn-contact" href="#" onclick="showInfo('contact'); return false;">💌 İletişim</a>
+            </div>
+
+            <div id="info-box" class="info-box"></div>
+        </div>
+
+        <!-- 2. KART: Red Team & Femboy Kartı -->
+        <div id="card-1" class="stack-card cyber-card is-back">
+            <div class="ribbon">🎭</div>
+
+            <div class="terminal-top">
+                <div class="terminal-dots">
+                    <span style="background:#ff0055;"></span>
+                    <span style="background:#ff69b4;"></span>
+                    <span style="background:#ffffff;"></span>
+                </div>
+                <span>root@candy:~# ./redteam.sh</span>
+            </div>
+
+            <div class="avatar-wrapper">
+                <img src="https://dl.myminifactory.com/object-assets/5ecc1491d6bca/images/720X720-100-0337.JPG" alt="Red Team Femboy Avatar" class="profile-pic cyber-pic">
+                <span class="redteam-badge">⚔️ RED TEAM</span>
+            </div>
+
+            <h2 class="cyber-title">CyberSec &amp; Ops</h2>
+            <p id="cyber-subtitle" class="subtitle cyber-subtitle">[ Pembe Hoodieli Red Team :3 ]</p>
+            <div id="cyber-quote" class="quote cyber-quote">&gt; sistemine sızarken bile tatlılıktan ödün yok ♡</div>
+
+            <div class="tags-row">
+                <span class="cyber-tag">#RedTeam</span>
+                <span class="cyber-tag">#Exploit</span>
+                <span class="cyber-tag">#ReverseEng</span>
+                <span class="cyber-tag">#FemboySec</span>
+            </div>
+
+            <div class="buttons">
+                <a id="btn-arsenal" class="cyber-btn" href="#" onclick="showCyberInfo('arsenal'); return false;">🗡️ Arsenal</a>
+                <a id="btn-exploit" class="cyber-btn" href="#" onclick="showCyberInfo('exploit'); return false;">💉 Payload</a>
+            </div>
+
+            <div id="cyber-info-box" class="info-box cyber-info-box"></div>
+        </div>
+    </div>
+
+    <!-- Kart geçiş kontrolleri -->
+    <div class="deck-controls">
+        <button class="nav-arrow" onclick="switchCard()" aria-label="Önceki kart">‹</button>
+        <div class="deck-dots">
+            <span id="dot-0" class="deck-dot active" onclick="setFrontCard(0)"></span>
+            <span id="dot-1" class="deck-dot" onclick="setFrontCard(1)"></span>
+        </div>
+        <span id="swipe-hint" class="swipe-hint">kaydır ♡</span>
+        <button class="nav-arrow" onclick="switchCard()" aria-label="Sonraki kart">›</button>
+    </div>
+
+    <script>
+        let currentLang = 'tr';
+        let activeTab = null;
+        let activeCyberTab = null;
+        let frontIndex = 0;
+
+        const texts = {
+            tr: {
+                htmlLang: 'tr',
+                subtitle: 'Hoş geldin prensim! (≧◡≦) ♡',
+                quote: 'hoşgeldin bugün napioz',
+                aboutBtn: '🎀 Hakkımda',
+                contactBtn: '💌 İletişim',
+                aboutInfo: '✨ <b>Sevdiği Şeyler:</b> Şirin şeyler, macera ve seninle vakit geçirmek! :3',
+                contactInfo: '💌 Bana ulaşmak için kalbini takip et... ♡',
+                cyberSubtitle: '[ Pembe Hoodieli Red Team :3 ]',
+                cyberQuote: '> sistemine sızarken bile tatlılıktan ödün yok ♡',
+                arsenalBtn: '🗡️ Arsenal',
+                exploitBtn: '💉 Payload',
+                arsenalInfo: '[+] <b>Odak:</b> Red Team Operasyonları, Ağ &amp; Web Exploitation, Reverse Engineering 🎀',
+                exploitInfo: '[!] <b>Durum:</b> Sessiz sızma, pembe terminal estetiği ve tam kontrol~ ♡',
+                swipeHint: 'kaydır ♡'
+            },
+            en: {
+                htmlLang: 'en',
+                subtitle: 'Welcome, my prince! (≧◡≦) ♡',
+                quote: 'welcome, what are we doing today',
+                aboutBtn: '🎀 About Me',
+                contactBtn: '💌 Contact',
+                aboutInfo: '✨ <b>Favorites:</b> Cute things, adventure, and hanging out with you! :3',
+                contactInfo: '💌 Follow your heart to reach me... ♡',
+                cyberSubtitle: '[ Pink Hoodie Red Team :3 ]',
+                cyberQuote: '> never compromising cuteness even while pwn-ing ♡',
+                arsenalBtn: '🗡️ Arsenal',
+                exploitBtn: '💉 Payload',
+                arsenalInfo: '[+] <b>Focus:</b> Red Team Ops, Network &amp; Web Exploitation, Reverse Engineering 🎀',
+                exploitInfo: '[!] <b>Status:</b> Silent intrusion, pink terminal aesthetics &amp; full control~ ♡',
+                swipeHint: 'swipe ♡'
+            }
+        };
+
+        function setFrontCard(index) {
+            frontIndex = index;
+            const c0 = document.getElementById('card-0');
+            const c1 = document.getElementById('card-1');
+            const d0 = document.getElementById('dot-0');
+            const d1 = document.getElementById('dot-1');
+
+            c0.style.transform = '';
+            c1.style.transform = '';
+
+            if (frontIndex === 0) {
+                c0.classList.add('is-front');
+                c0.classList.remove('is-back');
+                c1.classList.add('is-back');
+                c1.classList.remove('is-front');
+                d0.classList.add('active');
+                d1.classList.remove('active');
+            } else {
+                c1.classList.add('is-front');
+                c1.classList.remove('is-back');
+                c0.classList.add('is-back');
+                c0.classList.remove('is-front');
+                d1.classList.add('active');
+                d0.classList.remove('active');
+            }
+        }
+
+        function switchCard() {
+            setFrontCard(frontIndex === 0 ? 1 : 0);
+        }
+
+        // Arkadaki karta tıklayınca öne getir
+        document.getElementById('card-0').addEventListener('click', (e) => {
+            if (frontIndex !== 0 && !e.target.closest('a')) setFrontCard(0);
+        });
+        document.getElementById('card-1').addEventListener('click', (e) => {
+            if (frontIndex !== 1 && !e.target.closest('a')) setFrontCard(1);
+        });
+
+        // Fare ve dokunmatik sürükleme (kaydırma) desteği
+        const stage = document.getElementById('deck-stage');
+        let startX = 0;
+        let currentX = 0;
+        let isDragging = false;
+
+        function onDragStart(clientX, target) {
+            if (target.closest('a') || target.closest('button')) return;
+            isDragging = true;
+            startX = clientX;
+            currentX = 0;
+            const frontCard = document.getElementById(`card-${frontIndex}`);
+            frontCard.classList.add('is-dragging');
+        }
+
+        function onDragMove(clientX) {
+            if (!isDragging) return;
+            currentX = clientX - startX;
+            const frontCard = document.getElementById(`card-${frontIndex}`);
+            const rotate = currentX * 0.06;
+            frontCard.style.transform = `translate(${currentX}px, ${Math.abs(currentX) * 0.05}px) rotate(${rotate}deg)`;
+        }
+
+        function onDragEnd() {
+            if (!isDragging) return;
+            isDragging = false;
+            const frontCard = document.getElementById(`card-${frontIndex}`);
+            frontCard.classList.remove('is-dragging');
+
+            if (Math.abs(currentX) > 75) {
+                switchCard();
+            } else {
+                frontCard.style.transform = '';
+            }
+            currentX = 0;
+        }
+
+        stage.addEventListener('mousedown', (e) => onDragStart(e.clientX, e.target));
+        window.addEventListener('mousemove', (e) => onDragMove(e.clientX));
+        window.addEventListener('mouseup', onDragEnd);
+
+        stage.addEventListener('touchstart', (e) => onDragStart(e.touches[0].clientX, e.target), { passive: true });
+        stage.addEventListener('touchmove', (e) => onDragMove(e.touches[0].clientX), { passive: true });
+        stage.addEventListener('touchend', onDragEnd);
+
+        function renderInfoBox() {
+            const box = document.getElementById('info-box');
+            if (!activeTab) return;
+            box.style.display = 'block';
+            box.innerHTML = activeTab === 'about' ? texts[currentLang].aboutInfo : texts[currentLang].contactInfo;
+        }
+
+        function renderCyberInfoBox() {
+            const box = document.getElementById('cyber-info-box');
+            if (!activeCyberTab) return;
+            box.style.display = 'block';
+            box.innerHTML = activeCyberTab === 'arsenal' ? texts[currentLang].arsenalInfo : texts[currentLang].exploitInfo;
+        }
+
+        function showInfo(type) {
+            activeTab = type;
+            renderInfoBox();
+        }
+
+        function showCyberInfo(type) {
+            activeCyberTab = type;
+            renderCyberInfoBox();
+        }
+
+        function setLang(lang) {
+            currentLang = lang;
+            document.documentElement.lang = texts[lang].htmlLang;
+            document.getElementById('subtitle').innerText = texts[lang].subtitle;
+            document.getElementById('quote').innerText = texts[lang].quote;
+            document.getElementById('btn-about').innerText = texts[lang].aboutBtn;
+            document.getElementById('btn-contact').innerText = texts[lang].contactBtn;
+
+            document.getElementById('cyber-subtitle').innerText = texts[lang].cyberSubtitle;
+            document.getElementById('cyber-quote').innerText = texts[lang].cyberQuote;
+            document.getElementById('btn-arsenal').innerText = texts[lang].arsenalBtn;
+            document.getElementById('btn-exploit').innerText = texts[lang].exploitBtn;
+            document.getElementById('swipe-hint').innerText = texts[lang].swipeHint;
+
+            document.getElementById('btn-tr').classList.toggle('active', lang === 'tr');
+            document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+
+            renderInfoBox();
+            renderCyberInfoBox();
+        }
+
+        // Tıklayınca kalp ve yıldız pıtırcıkları fırlatma efekti
+        const burstEmojis = ['💖', '✨', '🎀', '🌸', '💕', '⭐'];
+
+        document.addEventListener('click', (e) => {
+            const count = 7;
+            for (let i = 0; i < count; i++) {
+                const particle = document.createElement('span');
+                particle.className = 'burst-particle';
+                particle.innerText = burstEmojis[Math.floor(Math.random() * burstEmojis.length)];
+
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+                const distance = 45 + Math.random() * 55;
+                const dx = Math.cos(angle) * distance;
+                const dy = Math.sin(angle) * distance - 35;
+                const rot = (Math.random() - 0.5) * 70;
+
+                particle.style.left = `${e.clientX}px`;
+                particle.style.top = `${e.clientY}px`;
+                particle.style.setProperty('--dx', `${dx}px`);
+                particle.style.setProperty('--dy', `${dy}px`);
+                particle.style.setProperty('--rot', `${rot}deg`);
+
+                document.body.appendChild(particle);
+
+                particle.addEventListener('animationend', () => {
+                    particle.remove();
+                });
+            }
+        });
+    </script>
+
+</body>
+</html>
